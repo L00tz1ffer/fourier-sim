@@ -1,0 +1,17 @@
+{
+  "license": "LicenseRef-PSPC-1.0",
+  "upstream_repository": "https://github.com/L00tz1ffer/lmedia-permissive-license",
+  "upstream_commit": "5afc870022887a7a1a186f351ec3c008844d997a",
+  "template_path": "templates/PSPC-1.0.md",
+  "template_blob": "c7b88b4ef7e40179f3008bcf9f59ef9b7e583c72",
+  "parameters": {
+    "PROJECT_NAME": "Fourier Studio",
+    "PROJECT_REPOSITORY_URL": "https://github.com/L00tz1ffer/fourier-sim",
+    "RIGHTS_HOLDER": "L00tz1ffer",
+    "LICENSING_CONTACT_URL": "https://github.com/L00tz1ffer",
+    "COPYRIGHT_YEAR": "2026",
+    "LICENSE_DATE": "1 December 2026"
+  },
+  "generated_path": "LICENSE.md",
+  "generated_blob": "7c42d3edd9416eba97b0fe3a05dddb2db616b1fb"
+}
