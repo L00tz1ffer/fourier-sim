@@ -1,0 +1,11 @@
+# Lokale Dateien und generierte Audioausgaben
+.DS_Store
+Thumbs.db
+*.wav
+*.mp3
+*.log
+.env
+.env.*
+!.env.example
+node_modules/
+coverage/
