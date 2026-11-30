@@ -2008,7 +2008,25 @@
         const circlePhase = '( (t-.5)*sqrt(max(0,1-((t-.5)/.42)^2)) + .42*asin(max(-1,min(1,(t-.5)/.42))) )';
 
         // Built-in real/imaginary formula pairs in the application's original order.
-        const PRESETS = [['Sinus', 'sin(2*pi*3*t)', '0'], ['Cosinus', 'cos(2*pi*3*t)', '0'], ['Sägezahn', '2*(3*t-floor(3*t+.5))', '0'], ['Rechteck', 'sign(sin(2*pi*3*t))', '0'], ['Kreis', 'cos(2*pi*t)', 'sin(2*pi*t)'], ['Kleeblatt', 'cos(3*2*pi*t)*cos(2*pi*t)', 'cos(3*2*pi*t)*sin(2*pi*t)'], ['Spektrogramm-Kreis', `max(0,1-abs((t-.5)/.42)^8)*(sin(2*pi*(18*t+6.5*${circlePhase}))+sin(2*pi*(18*t-6.5*${circlePhase})))`, '0'], ['Chirp', 'sin(2*pi*(2*t+18*t^2))', '0'], ['Lissajous 3:5', 'cos(2*pi*3*t)', 'sin(2*pi*5*t)'], ['Spirale', 't*cos(2*pi*5*t)', 't*sin(2*pi*5*t)'], ['Epizykloide', '4*cos(2*pi*t)-cos(8*pi*t)', '4*sin(2*pi*t)-sin(8*pi*t)'], ['Amplitudenmodulation', '(1+.8*cos(2*pi*3*t))*cos(2*pi*18*t)', '0'], ['Frequenzmodulation', 'sin(2*pi*15*t+3*sin(2*pi*3*t))', '0'], ['Gedämpfte Schwingung', 'exp(-5*t)*cos(2*pi*20*t)', '0'], ['Gauß-Impuls', 'exp(-200*(t-.5)^2)*cos(2*pi*22*t)', '0'], ['Doppel-Chirp', 'sin(2*pi*(4*t+22*t^2))+sin(2*pi*(48*t-20*t^2))', '0'], ['Komplexe Schwebung', 'cos(2*pi*7*t)+cos(2*pi*9*t)', 'sin(2*pi*7*t)+sin(2*pi*9*t)']];
+        const PRESETS = [
+            ['Sinus', 'sin(2*pi*3*t)', '0'],
+            ['Cosinus', 'cos(2*pi*3*t)', '0'],
+            ['Sägezahn', '2*(3*t-floor(3*t+.5))', '0'],
+            ['Rechteck', 'sign(sin(2*pi*3*t))', '0'],
+            ['Kreis', 'cos(2*pi*t)', 'sin(2*pi*t)'],
+            ['Kleeblatt', 'cos(3*2*pi*t)*cos(2*pi*t)', 'cos(3*2*pi*t)*sin(2*pi*t)'],
+            ['Spektrogramm-Kreis', `max(0,1-abs((t-.5)/.42)^8)*(sin(2*pi*(18*t+6.5*${circlePhase}))+sin(2*pi*(18*t-6.5*${circlePhase})))`, '0'],
+            ['Chirp', 'sin(2*pi*(2*t+18*t^2))', '0'],
+            ['Lissajous 3:5', 'cos(2*pi*3*t)', 'sin(2*pi*5*t)'],
+            ['Spirale', 't*cos(2*pi*5*t)', 't*sin(2*pi*5*t)'],
+            ['Epizykloide', '4*cos(2*pi*t)-cos(8*pi*t)', '4*sin(2*pi*t)-sin(8*pi*t)'],
+            ['Amplitudenmodulation', '(1+.8*cos(2*pi*3*t))*cos(2*pi*18*t)', '0'],
+            ['Frequenzmodulation', 'sin(2*pi*15*t+3*sin(2*pi*3*t))', '0'],
+            ['Gedämpfte Schwingung', 'exp(-5*t)*cos(2*pi*20*t)', '0'],
+            ['Gauß-Impuls', 'exp(-200*(t-.5)^2)*cos(2*pi*22*t)', '0'],
+            ['Doppel-Chirp', 'sin(2*pi*(4*t+22*t^2))+sin(2*pi*(48*t-20*t^2))', '0'],
+            ['Komplexe Schwebung', 'cos(2*pi*7*t)+cos(2*pi*9*t)', 'sin(2*pi*7*t)+sin(2*pi*9*t)']
+        ];
         PRESETS.push(['Primzahlen bis 100 · Impulse', 'primepulse(t)', '0'], ['Primzahlen bis 100 · Zählkurve', 'primecount(t)', '0'], ['Primzahl-Zeiger bis 100', 'primewave(t)', 'primeimag(t)'], ['Riemann-Zeta · kritische Gerade', 'zetare(.5,40*t)', 'zetaim(.5,40*t)'], ['Riemann-Zeta · Realteil 2', 'zetare(2,40*t)', 'zetaim(2,40*t)'], ['Euler-Produkt · Primzahlen bis 100', 'eulerre(2,40*t)', 'eulerim(2,40*t)']);
         // Radix-2 FFT: teilt die Messwerte wiederholt in gerade und ungerade Positionen.
         /**
@@ -2100,105 +2118,143 @@
         /** Sample enabled layers, calculate spectra, then publish the valid signal. */
         function recompute() {
             try {
-                let n = + $('n').value,
-                r = new Float64Array(n),
-                i = new Float64Array(n),
-                parts = [];
-                for (let l of layers) {
-                    if (!l.on) continue;
-                    let f = Formula.compile(l.re),
-                    g = Formula.compile(l.im),
-                    a = Float64Array.from({
-                        length: n
-                    }, (_, j) => f(j / n)),
-                    b = Float64Array.from({
-                        length: n
-                    }, (_, j) => g(j / n));
-                    a.forEach((v, j) => {
-                        if (!Number.isFinite(v) || !Number.isFinite(b[j])) throw Error("Nicht endlicher Messwert bei t=" + j / n);
-                        r[j] += v;
-                        i[j] += b[j]
+                const sampleCount = Number($('n').value);
+                const realSamples = new Float64Array(sampleCount);
+                const imaginarySamples = new Float64Array(sampleCount);
+                const layerSamples = [];
+
+                // Sample and sum only the enabled layers. Keep each layer for overlays.
+                for (const layer of layers) {
+                    if (!layer.on) continue;
+
+                    const evaluateReal = Formula.compile(layer.re);
+                    const evaluateImaginary = Formula.compile(layer.im);
+                    const layerReal = Float64Array.from(
+                        { length: sampleCount },
+                        (_, index) => evaluateReal(index / sampleCount)
+                    );
+                    const layerImaginary = Float64Array.from(
+                        { length: sampleCount },
+                        (_, index) => evaluateImaginary(index / sampleCount)
+                    );
+
+                    layerReal.forEach((value, index) => {
+                        if (!Number.isFinite(value) || !Number.isFinite(layerImaginary[index])) {
+                            throw Error("Nicht endlicher Messwert bei t=" + index / sampleCount);
+                        }
+                        realSamples[index] += value;
+                        imaginarySamples[index] += layerImaginary[index];
                     });
-                    parts.push({
-                        a,
-                        b,
-                        color: colors[layers.indexOf(l) % colors.length]
-                    })
+
+                    layerSamples.push({
+                        a: layerReal,
+                        b: layerImaginary,
+                        color: colors[layers.indexOf(layer) % colors.length]
+                    });
                 }
-                let coeff = Fourier.fft(r, i),
-                sorted = coeff.slice().sort((a, b) => b.a - a.a);
+
+                const coefficients = Fourier.fft(realSamples, imaginarySamples);
+                const sortedCoefficients = coefficients.slice()
+                    .sort((left, right) => right.a - left.a);
+
+                // Publish only after all calculations succeed. The short data keys
+                // remain compatible with existing diagrams and saved formula sets.
                 data = {
-                    n,
-                    r,
-                    i,
-                    parts,
-                    coeff,
-                    sorted,
-                    scale: Math.max(.001, ...r.map((v, j) => Math.hypot(v, i[j]))),
-                    stft: Fourier.stft(r, i, + $('win').value)
+                    n: sampleCount,
+                    r: realSamples,
+                    i: imaginarySamples,
+                    parts: layerSamples,
+                    coeff: coefficients,
+                    sorted: sortedCoefficients,
+                    scale: Math.max(0.001, ...realSamples.map(
+                        (value, index) => Math.hypot(value, imaginarySamples[index])
+                    )),
+                    stft: Fourier.stft(realSamples, imaginarySamples, Number($('win').value))
                 };
+
                 $('error').textContent = '';
-                $('coeff').replaceChildren(...sorted.map(c => {
-                    let tr = document.createElement('tr');
-                    for (let v of [c.k, c.re.toFixed(4), c.im.toFixed(4), c.a.toFixed(4), (c.p * 180 / Math.PI).toFixed(1)]) {
-                        let td = document.createElement('td');
-                        td.textContent = v;
-                        tr.append(td)
+                const coefficientRows = sortedCoefficients.map(coefficient => {
+                    const row = document.createElement('tr');
+                    const values = [
+                        coefficient.k,
+                        coefficient.re.toFixed(4),
+                        coefficient.im.toFixed(4),
+                        coefficient.a.toFixed(4),
+                        (coefficient.p * 180 / Math.PI).toFixed(1)
+                    ];
+
+                    for (const value of values) {
+                        const cell = document.createElement('td');
+                        cell.textContent = value;
+                        row.append(cell);
                     }
-                    return tr
-                }));
-                drawAll()
-            } catch (e) {
-                $('error').textContent = e.message + ' — bisherige gültige Grafik bleibt sichtbar.';
-                return false
+
+                    return row;
+                });
+
+                $('coeff').replaceChildren(...coefficientRows);
+                drawAll();
+            } catch (error) {
+                $('error').textContent = error.message +
+                    ' — bisherige gültige Grafik bleibt sichtbar.';
+                return false;
             }
-            return true
+
+            return true;
         }
 
         /** Rebuild the editor controls for the current layer collection. */
         function renderLayers() {
-            let el = $('layers');
-            el.replaceChildren();
-            layers.forEach((l, j) => {
-                let row = document.createElement('div');
+            const layerList = $('layers');
+            layerList.replaceChildren();
+
+            layers.forEach((layer, index) => {
+                const row = document.createElement('div');
                 row.className = 'flex';
-                let check = document.createElement('input');
-                check.type = 'checkbox';
-                check.checked = l.on;
-                check.setAttribute('aria-label', 'Ebene einblenden');
-                check.onchange = () => {
-                    l.on = check.checked;
+
+                // Enabling a layer changes both the combined signal and the audio source.
+                const visibilityCheckbox = document.createElement('input');
+                visibilityCheckbox.type = 'checkbox';
+                visibilityCheckbox.checked = layer.on;
+                visibilityCheckbox.setAttribute('aria-label', 'Ebene einblenden');
+                visibilityCheckbox.onchange = () => {
+                    layer.on = visibilityCheckbox.checked;
                     recompute();
-                    audioTarget()
+                    audioTarget();
                 };
-                let b = document.createElement('button');
-                b.textContent = (j === active ? '● ': '') + l.name;
-                b.style.color = colors[j % colors.length];
-                b.onclick = () => {
-                    active = j;
-                    $('re').value = l.re;
-                    $('im').value = l.im;
-                    renderLayers()
+
+                const selectButton = document.createElement('button');
+                selectButton.textContent = (index === active ? '● ' : '') + layer.name;
+                selectButton.style.color = colors[index % colors.length];
+                selectButton.onclick = () => {
+                    active = index;
+                    $('re').value = layer.re;
+                    $('im').value = layer.im;
+                    renderLayers();
                 };
-                let txt = document.createElement('span');
-                txt.className = 'legend';
-                txt.textContent = l.re + ' | ' + l.im;
-                let del = document.createElement('button');
-                del.textContent = '×';
-                del.onclick = () => {
-                    layers.splice(j, 1);
+
+                const formulaDescription = document.createElement('span');
+                formulaDescription.className = 'legend';
+                formulaDescription.textContent = layer.re + ' | ' + layer.im;
+
+                const removeButton = document.createElement('button');
+                removeButton.textContent = '×';
+                removeButton.onclick = () => {
+                    layers.splice(index, 1);
                     active = Math.max(0, Math.min(active, layers.length - 1));
                     if (layers[active]) {
                         $('re').value = layers[active].re;
-                        $('im').value = layers[active].im
+                        $('im').value = layers[active].im;
                     }
                     renderLayers();
-                    recompute()
+                    recompute();
                 };
-                row.append(check, b, txt, del);
-                el.append(row)
-            })
+
+                row.append(visibilityCheckbox, selectButton, formulaDescription, removeButton);
+                layerList.append(row);
+            });
         }
+
         function apply(add, name = 'Eigene Formel') {
             let l = {
                 name,
@@ -2242,8 +2298,24 @@
             $('re').value = $('calc').value;
             apply(false)
         };
-        const specs = [['Reelle Ansicht', 'Die waagerechte Achse zeigt die Zeit, die senkrechte x. Farbige Linien sind einzelne eingeschaltete Ebenen; Weiß ist ihre Summe. Ein Punkt wandert mit der Animation.'], ['Komplexe Ansicht', 'Hier ist x waagerecht und y senkrecht. Beide sind normale Zahlen; imaginär ist nur der Name der zweiten Richtung. Ein Kreis entsteht, wenn Cosinus und Sinus gleich schnell schwingen.'], ['Isometrie', 'Drei Achsen zeigen Zeit, x und y gleichzeitig. Ein komplexer Kreis wird entlang der Zeit zu einer Schraube. Ziehe im Diagramm, um die Perspektive zu drehen.'], ['Kreise und Abrollen', 'Jeder Kreis hat einen Zeiger. Der nächste Kreis beginnt an dessen Spitze. Die letzte Spitze zeichnet die Kurve. Für diese Ansicht ist die komplexe Ebene gedreht: Re zeigt nach oben, Im nach rechts. Beide Diagramme nutzen dieselbe Höhe und Skalierung. Die goldene horizontale Linie überträgt den Realteil direkt auf die Zeitkurve. Grau zeigt das Original, Gold die Rekonstruktion aus den gewählten Zeigern. Die Kreise sind mathematische Drehungen, keine Räder, die auf einer Straße rollen.'], ['Frequenzspektrum', 'Jeder Balken steht für eine Drehgeschwindigkeit k. Die Höhe zeigt die Stärke. Ein reeller Sinus hat zwei gleich starke Balken bei +3 und −3. Ein komplexer Kreis hat nur einen bei +1.'], ['Spektrogramm', 'Zeit läuft nach rechts, Frequenz nach oben. Helle Farben bedeuten starke Frequenzen. Ein gleitendes Fenster untersucht immer nur einen kleinen Teil der Kurve. Die Frequenz wird in Schwingungen pro Durchlauf angegeben. Negative Frequenzen drehen andersherum.'], ['Waterfall · Zeit und Frequenz', 'Jede Linie zeigt das Spektrum eines kurzen Zeitfensters. Hintereinander angeordnet entsteht eine Landschaft. Ziehe, um sie zu drehen. Hohe Berge stehen für starke Frequenzen.']];
-        const tips = ['Ändere die 3 in der Sinus-Formel auf 6: Es entstehen doppelt so viele Wellen.', 'Wähle Kreis und ändere die Zahl vor sin: Die Höhe des Kreises verändert sich.', 'Ziehe auf der Grafik, um die Schraube von der Seite oder von oben zu sehen.', 'Reduziere die Anzahl der Kreise in den Einstellungen auf 1, erhöhe sie dann langsam. Beim Rechteck werden die Kanten immer schärfer.', 'Wähle Rechteck und vergleiche die zusätzlichen Balken mit dem Sinus.', 'Wähle Chirp. Die helle Spur steigt, wenn der Ton schneller schwingt. Ändere das STFT-Fenster unter Einstellungen.', 'Drehe die Landschaft. Vergleiche breite und schmale Zeitfenster in den Einstellungen.'];
+        const specs = [
+            ['Reelle Ansicht', 'Die waagerechte Achse zeigt die Zeit, die senkrechte x. Farbige Linien sind einzelne eingeschaltete Ebenen; Weiß ist ihre Summe. Ein Punkt wandert mit der Animation.'],
+            ['Komplexe Ansicht', 'Hier ist x waagerecht und y senkrecht. Beide sind normale Zahlen; imaginär ist nur der Name der zweiten Richtung. Ein Kreis entsteht, wenn Cosinus und Sinus gleich schnell schwingen.'],
+            ['Isometrie', 'Drei Achsen zeigen Zeit, x und y gleichzeitig. Ein komplexer Kreis wird entlang der Zeit zu einer Schraube. Ziehe im Diagramm, um die Perspektive zu drehen.'],
+            ['Kreise und Abrollen', 'Jeder Kreis hat einen Zeiger. Der nächste Kreis beginnt an dessen Spitze. Die letzte Spitze zeichnet die Kurve. Für diese Ansicht ist die komplexe Ebene gedreht: Re zeigt nach oben, Im nach rechts. Beide Diagramme nutzen dieselbe Höhe und Skalierung. Die goldene horizontale Linie überträgt den Realteil direkt auf die Zeitkurve. Grau zeigt das Original, Gold die Rekonstruktion aus den gewählten Zeigern. Die Kreise sind mathematische Drehungen, keine Räder, die auf einer Straße rollen.'],
+            ['Frequenzspektrum', 'Jeder Balken steht für eine Drehgeschwindigkeit k. Die Höhe zeigt die Stärke. Ein reeller Sinus hat zwei gleich starke Balken bei +3 und −3. Ein komplexer Kreis hat nur einen bei +1.'],
+            ['Spektrogramm', 'Zeit läuft nach rechts, Frequenz nach oben. Helle Farben bedeuten starke Frequenzen. Ein gleitendes Fenster untersucht immer nur einen kleinen Teil der Kurve. Die Frequenz wird in Schwingungen pro Durchlauf angegeben. Negative Frequenzen drehen andersherum.'],
+            ['Waterfall · Zeit und Frequenz', 'Jede Linie zeigt das Spektrum eines kurzen Zeitfensters. Hintereinander angeordnet entsteht eine Landschaft. Ziehe, um sie zu drehen. Hohe Berge stehen für starke Frequenzen.']
+        ];
+        const tips = [
+            'Ändere die 3 in der Sinus-Formel auf 6: Es entstehen doppelt so viele Wellen.',
+            'Wähle Kreis und ändere die Zahl vor sin: Die Höhe des Kreises verändert sich.',
+            'Ziehe auf der Grafik, um die Schraube von der Seite oder von oben zu sehen.',
+            'Reduziere die Anzahl der Kreise in den Einstellungen auf 1, erhöhe sie dann langsam. Beim Rechteck werden die Kanten immer schärfer.',
+            'Wähle Rechteck und vergleiche die zusätzlichen Balken mit dem Sinus.',
+            'Wähle Chirp. Die helle Spur steigt, wenn der Ton schneller schwingt. Ändere das STFT-Fenster unter Einstellungen.',
+            'Drehe die Landschaft. Vergleiche breite und schmale Zeitfenster in den Einstellungen.'
+        ];
 
         /** Canvas renderer: shared drawing primitives and seven view-specific projections. */
         class View {
@@ -3057,7 +3129,15 @@
         });
         selectView(0, false);
         // Didaktische Begleitung: dynamische Hinweise folgen der tatsächlichen Animationsposition.
-        const lessons = [['Der Punkt startet links. Seine Höhe ist der erste Messwert.', 'Der Punkt wandert nach rechts. Beobachte, wie die Höhe wechselt.', 'Am Ende wurde eine ganze Signalperiode durchlaufen.'], ['Der Punkt hat zwei Koordinaten: x und y.', 'Die Bewegung entsteht gleichzeitig auf beiden Achsen.', 'Die Spur zeigt die Form ohne Zeitachse.'], ['Die Zeitachse fügt der ebenen Form Tiefe hinzu.', 'Der Punkt folgt der räumlichen Kurve. Drehe sie, um die Projektionen zu sehen.', 'Die räumliche Spur enthält beide Koordinaten und die Zeit.'], ['Jeder Zeiger startet an der Spitze des vorherigen.', 'Die Zeiger drehen sich. Die letzte Spitze liefert Re und Im. Re zeigt hier nach oben; die goldene Linie überträgt exakt dieselbe Höhe nach rechts.', 'Die gezeichnete Kurve ist die Summe aller ausgewählten Zeiger.'], ['Die Balken sind die Bausteine des gesamten Signals.', 'Die Stärke der Frequenzen bleibt während des Abspielens gleich.', 'Negative und positive Frequenzen zeigen entgegengesetzte Drehrichtungen.'], ['Die weiße Linie zeigt den aktuellen Zeitpunkt.', 'Die Farben zeigen, welche Frequenzen im lokalen Zeitfenster stark sind.', 'Die gesamte Farbspur zeigt die Frequenzentwicklung.'], ['Jede Querlinie ist ein Spektrum eines Zeitfensters.', 'Die Reihen hintereinander bilden eine Landschaft.', 'Die Höhe zeigt die Stärke; die Tiefe entspricht der Zeit.']];
+        const lessons = [
+            ['Der Punkt startet links. Seine Höhe ist der erste Messwert.', 'Der Punkt wandert nach rechts. Beobachte, wie die Höhe wechselt.', 'Am Ende wurde eine ganze Signalperiode durchlaufen.'],
+            ['Der Punkt hat zwei Koordinaten: x und y.', 'Die Bewegung entsteht gleichzeitig auf beiden Achsen.', 'Die Spur zeigt die Form ohne Zeitachse.'],
+            ['Die Zeitachse fügt der ebenen Form Tiefe hinzu.', 'Der Punkt folgt der räumlichen Kurve. Drehe sie, um die Projektionen zu sehen.', 'Die räumliche Spur enthält beide Koordinaten und die Zeit.'],
+            ['Jeder Zeiger startet an der Spitze des vorherigen.', 'Die Zeiger drehen sich. Die letzte Spitze liefert Re und Im. Re zeigt hier nach oben; die goldene Linie überträgt exakt dieselbe Höhe nach rechts.', 'Die gezeichnete Kurve ist die Summe aller ausgewählten Zeiger.'],
+            ['Die Balken sind die Bausteine des gesamten Signals.', 'Die Stärke der Frequenzen bleibt während des Abspielens gleich.', 'Negative und positive Frequenzen zeigen entgegengesetzte Drehrichtungen.'],
+            ['Die weiße Linie zeigt den aktuellen Zeitpunkt.', 'Die Farben zeigen, welche Frequenzen im lokalen Zeitfenster stark sind.', 'Die gesamte Farbspur zeigt die Frequenzentwicklung.'],
+            ['Jede Querlinie ist ein Spektrum eines Zeitfensters.', 'Die Reihen hintereinander bilden eine Landschaft.', 'Die Höhe zeigt die Stärke; die Tiefe entspricht der Zeit.']
+        ];
         let guideMode = false, guideStage = - 1;
         function updateLesson() {
             let k = phase < .12 ? 0: phase < .82 ? 1: 2;
