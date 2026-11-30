@@ -85,6 +85,20 @@ Die zentralen JavaScript-Klassen in `index.html` sind:
 - IndexedDB, Sprachausgabe und Audio-Wiedergabe hängen vom Browser ab.
 - Die mobile Oberfläche und Audioausgabe sind nicht abschließend auf allen Geräten getestet.
 
+## Weitere Projektdokumentation
+
+| Dokument | Inhalt |
+| --- | --- |
+| [CHANGELOG.md](CHANGELOG.md) | Entwicklungs- und Versionshistorie |
+| [VERSION](VERSION) | Aktueller Anwendungsstand |
+| [Technische Architektur](docs/ARCHITECTURE.md) | Datenfluss, Klassen und numerische Konventionen |
+| [Prüfplan](docs/TESTING.md) | Geplante Mathematik-, UI- und Audio-Regressionstests |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Voraussetzungen und Ablauf autorisierter Beiträge |
+| [SECURITY.md](SECURITY.md) | Vertrauliche Sicherheitsmeldungen |
+| [PRIVACY.md](PRIVACY.md) | Technische Hinweise zur Datenverarbeitung |
+| [LICENSE.md](LICENSE.md) | Maßgebliche proprietäre Lizenz |
+| [license.lock.json](license.lock.json) | Herkunft der Lizenzvorlage |
+
 ## Lizenz und Kontakt
 
 Copyright © 2026 L00tz1ffer. Alle Rechte vorbehalten.
