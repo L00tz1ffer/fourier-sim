@@ -92,6 +92,7 @@ Die zentralen JavaScript-Klassen in `index.html` sind:
 | [CHANGELOG.md](CHANGELOG.md) | Entwicklungs- und Versionshistorie |
 | [VERSION](VERSION) | Aktueller Anwendungsstand |
 | [Technische Architektur](docs/ARCHITECTURE.md) | Datenfluss, Klassen und numerische Konventionen |
+| [Quellcode-Konventionen](docs/CODING_STYLE.md) | Einrückung, Variablennamen und Kommentare |
 | [Prüfplan](docs/TESTING.md) | Geplante Mathematik-, UI- und Audio-Regressionstests |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Voraussetzungen und Ablauf autorisierter Beiträge |
 | [SECURITY.md](SECURITY.md) | Vertrauliche Sicherheitsmeldungen |
